@@ -33,6 +33,82 @@ describe('Rules Store', () => {
 		expect(_setStorage).toHaveBeenCalled();
 	});
 
+	describe('migration of settings added after 1.1.6', () => {
+		// A rule saved by 1.1.6: no shortcut, no unique_keep
+		const legacyRule = () => ({
+			id: 'legacy',
+			name: 'Legacy',
+			detection: 'CONTAINS',
+			url_fragment: 'example.com',
+			is_enabled: true,
+			tab: {
+				title: '{title}',
+				icon: null,
+				pinned: true,
+				protected: false,
+				unique: true,
+				muted: false,
+				group_id: 'g1',
+				title_matcher: null,
+				url_matcher: null,
+			},
+		});
+
+		it('gives the default value to rules that do not have the new settings', () => {
+			const store = useRulesStore();
+
+			const [rule] = store.handleMissingRuleSettings([legacyRule()]);
+
+			expect(rule.shortcut).toBeNull();
+			expect(rule.tab.unique_keep).toBe('new');
+		});
+
+		it('keeps the values of rules that already have them', () => {
+			const store = useRulesStore();
+			const rule = legacyRule();
+			rule.shortcut = 3;
+			rule.tab.unique_keep = 'existing';
+
+			const [migrated] = store.handleMissingRuleSettings([rule]);
+
+			expect(migrated.shortcut).toBe(3);
+			expect(migrated.tab.unique_keep).toBe('existing');
+		});
+
+		it('does not touch the other settings of an old rule', () => {
+			const store = useRulesStore();
+
+			const [rule] = store.handleMissingRuleSettings([legacyRule()]);
+
+			expect(rule).toMatchObject({
+				id: 'legacy',
+				is_enabled: true,
+				tab: { pinned: true, unique: true, group_id: 'g1' },
+			});
+		});
+
+		it('migrates a legacy config when the options page loads it', async () => {
+			const store = useRulesStore();
+			_getStorageAsync.mockImplementation(() =>
+				Promise.resolve({ groups: [], rules: [legacyRule()], settings: { theme: 'dim' } })
+			);
+
+			await store.init();
+
+			expect(store.rules).toHaveLength(1);
+			expect(store.rules[0].shortcut).toBeNull();
+			expect(store.rules[0].tab.unique_keep).toBe('new');
+		});
+
+		it('does not fail on a rule without tab (malformed import)', () => {
+			const store = useRulesStore();
+
+			expect(() =>
+				store.handleMissingRuleSettings([{ id: 'x', detection: 'CONTAINS' }])
+			).not.toThrow();
+		});
+	});
+
 	it('should add a new rule', async () => {
 		const store = useRulesStore();
 		const newRule = { id: '1', detection: 'STARTS_WITH' };

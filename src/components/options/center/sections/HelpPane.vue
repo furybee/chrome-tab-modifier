@@ -39,7 +39,7 @@
 					</li>
 					<li>
 						<strong>Unique tabs</strong> - Automatically close duplicate tabs to keep your browser
-						clean.
+						clean. Keep the newest tab, or the existing one so a pinned tab keeps its position.
 					</li>
 					<li><strong>Mute tabs</strong> - Silence any website before it starts playing sound.</li>
 					<li>

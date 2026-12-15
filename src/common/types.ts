@@ -15,6 +15,8 @@ export type Tab = {
 	pinned: boolean;
 	protected: boolean;
 	unique: boolean;
+	// With unique: keep the newest tab (default) or the existing one, which gets the new URL
+	unique_keep?: 'new' | 'existing';
 	group_id?: string | null;
 	title_matcher: string | null;
 	url_matcher: string | null;

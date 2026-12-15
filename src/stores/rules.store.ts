@@ -87,6 +87,12 @@ export const useRulesStore = defineStore('rules', {
 					rule.detection = 'ENDS_WITH';
 				}
 
+				// Settings added after 1.1.6: give rules saved by older versions their default value
+				rule.shortcut ??= null;
+				if (rule.tab) {
+					rule.tab.unique_keep ??= 'new';
+				}
+
 				return rule;
 			});
 
