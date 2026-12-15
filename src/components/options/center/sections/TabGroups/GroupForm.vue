@@ -36,7 +36,7 @@
 
 			<div class="form-control mt-4">
 				<label class="cursor-pointer label">
-					<span class="label-text text-sm">Collapsed</span>
+					<span class="label-text text-sm">Collapsed when created</span>
 					<input
 						v-model="currentGroup.collapsed"
 						checked

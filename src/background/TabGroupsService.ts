@@ -237,7 +237,8 @@ export class TabGroupsService {
 							}
 						}
 						this.handleTabGroupsMaxRetries = 600;
-						resolve(this.updateTabGroup(groupId, tmGroup));
+						// Existing group: keep the collapsed state the user chose by hand
+						resolve(this.updateTabGroup(groupId, tmGroup, false));
 					});
 				});
 			};
@@ -303,7 +304,7 @@ export class TabGroupsService {
 						}
 					}
 					this.createAndSetupGroupMaxRetries = 600;
-					resolve(this.updateTabGroup(groupId, tmGroup));
+					resolve(this.updateTabGroup(groupId, tmGroup, true));
 				});
 			});
 		};
@@ -313,14 +314,16 @@ export class TabGroupsService {
 
 	/**
 	 * Update tab group properties
+	 * The collapsed setting is only the initial state: it is applied when the group is
+	 * created, not each time a tab is added to it, so it never overrides the user's choice
 	 */
-	private updateTabGroup(groupId: number, tmGroup: Group): Promise<void> {
+	private updateTabGroup(groupId: number, tmGroup: Group, isNewGroup: boolean): Promise<void> {
 		if (!groupId) return Promise.resolve();
 
 		const updateProperties = {
 			title: tmGroup.title,
 			color: tmGroup.color,
-			collapsed: tmGroup.collapsed,
+			...(isNewGroup && { collapsed: tmGroup.collapsed }),
 		} as chrome.tabGroups.UpdateProperties;
 
 		const execute = (): Promise<void> =>
