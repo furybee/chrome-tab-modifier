@@ -125,7 +125,7 @@ jobs:
         run: npm ci
 
       - name: Audit dependencies (high severity and above)
-        run: npx --yes audit-ci --package-manager npm --severity high
+        run: npx --yes audit-ci@7.1.1 --package-manager npm --high
 
   clamav_malware_scan:
     name: ClamAV Malware Scan
