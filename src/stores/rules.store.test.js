@@ -100,6 +100,34 @@ describe('Rules Store', () => {
 			expect(store.rules[0].tab.unique_keep).toBe('new');
 		});
 
+		it('gives groups the default exclude_from_auto_close, keeping an existing value', () => {
+			const store = useRulesStore();
+
+			const groups = store.handleMissingGroupSettings([
+				{ id: 'a', title: 'A', color: 'blue', collapsed: false },
+				{ id: 'b', title: 'B', color: 'red', collapsed: true, exclude_from_auto_close: true },
+			]);
+
+			expect(groups[0].exclude_from_auto_close).toBe(false);
+			expect(groups[1].exclude_from_auto_close).toBe(true);
+			expect(groups[1]).toMatchObject({ title: 'B', collapsed: true });
+		});
+
+		it('migrates the groups of a legacy config when the options page loads it', async () => {
+			const store = useRulesStore();
+			_getStorageAsync.mockImplementation(() =>
+				Promise.resolve({
+					groups: [{ id: 'g1', title: 'Work', color: 'blue', collapsed: false }],
+					rules: [],
+					settings: { theme: 'dim' },
+				})
+			);
+
+			await store.init();
+
+			expect(store.groups[0].exclude_from_auto_close).toBe(false);
+		});
+
 		it('does not fail on a rule without tab (malformed import)', () => {
 			const store = useRulesStore();
 
