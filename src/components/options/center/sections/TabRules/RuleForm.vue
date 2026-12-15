@@ -217,6 +217,22 @@
 			</div>
 		</div>
 
+		<div v-if="currentRule.tab.unique" class="form-control max-w-xs mt-2">
+			<label class="label">
+				<span class="label-text text-xs">When a duplicate opens</span>
+			</label>
+			<select v-model="currentRule.tab.unique_keep" class="select select-xs w-full">
+				<option value="new">Keep the new tab</option>
+				<option value="existing">Keep the existing tab (and its position)</option>
+			</select>
+			<div v-if="showHelp" class="label">
+				<span class="text-xs opacity-80 label-text-alt">
+					"Existing" is handy for pinned or grouped tabs: the tab stays in place and loads the new
+					URL, and the duplicate is closed.</span
+				>
+			</div>
+		</div>
+
 		<details class="mt-6" :open="isAdvancedOpenWhenMounted">
 			<summary class="mb-3 cursor-pointer">Advanced</summary>
 
@@ -374,6 +390,7 @@ const newGroup = ref<Group | null>(null);
 const currentRule = ref(_clone(rulesStore.currentRule ?? defaultRule));
 // Rules created before keyboard shortcuts have no shortcut field
 currentRule.value.shortcut ??= null;
+currentRule.value.tab.unique_keep ??= 'new';
 
 const isEditMode = computed(() => !!rulesStore.currentRule);
 

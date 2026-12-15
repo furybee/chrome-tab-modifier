@@ -99,36 +99,41 @@ export class TabRulesService {
 		// The current tab may have been closed by a call that held the lock before this one
 		if (!tabs.some((t) => t.id === currentTab.id)) return;
 
+		const duplicates = await this.findDuplicates(tabs, rule, urlFragment, uniqueKey, currentTab);
+		if (duplicates.length === 0) return;
+
+		if (rule?.tab?.unique_keep === 'existing') {
+			await this.keepExistingTab(duplicates, currentTab);
+			return;
+		}
+
+		// Default: keep the current (newest) tab and close the others
+		for (const tab of duplicates) {
+			await this.closeTab(tab);
+		}
+	}
+
+	/**
+	 * Tabs, other than the current one, that are duplicates of it for this rule
+	 */
+	private async findDuplicates(
+		tabs: chrome.tabs.Tab[],
+		rule: Rule,
+		urlFragment: string,
+		uniqueKey: string,
+		currentTab: chrome.tabs.Tab
+	): Promise<chrome.tabs.Tab[]> {
+		const duplicates: chrome.tabs.Tab[] = [];
+
 		for (const tab of tabs) {
-			if (!tab.url || !tab.id) continue;
+			if (!tab.url || !tab.id || tab.id === currentTab.id) continue;
 
 			// When url_matcher is NOT defined, check if tab matches the same rule
 			if (!rule?.tab?.url_matcher) {
-				// Check if this tab would match the same rule (using rule detection logic)
-				const tabRule = await _getRuleFromUrl(tab.url);
-
-				// If both tabs match the same rule, they're duplicates (close the other tab)
+				// If both tabs match the same rule, they're duplicates
 				// This allows all tabs matching the rule to be considered as one "unique" group
-				if (tabRule?.id === rule.id && tab.id !== currentTab.id) {
-					// Remove beforeunload handler from the duplicate tab before closing it
-					try {
-						await chrome.scripting.executeScript({
-							target: { tabId: tab.id },
-							func: () => {
-								window.onbeforeunload = null;
-							},
-						});
-					} catch (error) {
-						// Ignore errors if we can't execute script (e.g., chrome:// pages)
-						console.log(
-							`[TabRulesService] Could not remove beforeunload from tab ${tab.id}:`,
-							error
-						);
-					}
-
-					// Close the duplicate tab (keep the current tab)
-					await this.removeTab(tab.id);
-				}
+				const tabRule = await _getRuleFromUrl(tab.url);
+				if (tabRule?.id === rule.id) duplicates.push(tab);
 				continue;
 			}
 
@@ -136,36 +141,69 @@ export class TabRulesService {
 			// This prevents closing unrelated tabs that happen to have the same processed fragment
 			try {
 				const regex = new RegExp(rule.tab.url_matcher);
-				if (!regex.test(tab.url)) {
-					// This tab doesn't match the rule, skip it
-					continue;
-				}
+				if (!regex.test(tab.url)) continue;
 			} catch (error) {
 				console.error('[TabRulesService] Invalid url_matcher regex:', error);
 				continue;
 			}
 
 			// Same unique key (captured values or processed fragment) means duplicate
-			const tabUniqueKey = _getUniqueKey(urlFragment, tab.url, rule.tab.url_matcher);
-
-			if (tabUniqueKey === uniqueKey && tab.id !== currentTab.id) {
-				// Remove beforeunload handler from the duplicate tab before closing it
-				try {
-					await chrome.scripting.executeScript({
-						target: { tabId: tab.id },
-						func: () => {
-							window.onbeforeunload = null;
-						},
-					});
-				} catch (error) {
-					// Ignore errors if we can't execute script (e.g., chrome:// pages)
-					console.log(`[TabRulesService] Could not remove beforeunload from tab ${tab.id}:`, error);
-				}
-
-				// Close the duplicate tab (keep the current tab)
-				await this.removeTab(tab.id);
+			if (_getUniqueKey(urlFragment, tab.url, rule.tab.url_matcher) === uniqueKey) {
+				duplicates.push(tab);
 			}
 		}
+
+		return duplicates;
+	}
+
+	/**
+	 * Keeps one existing tab (the pinned one if any): it gets the new URL and the focus,
+	 * and the new tab and any other duplicate are closed. This preserves its position.
+	 */
+	private async keepExistingTab(
+		duplicates: chrome.tabs.Tab[],
+		currentTab: chrome.tabs.Tab
+	): Promise<void> {
+		const keeper = duplicates.find((tab) => tab.pinned) ?? duplicates[0];
+		const toClose = [currentTab, ...duplicates.filter((tab) => tab.id !== keeper.id)];
+
+		// Close first: navigating the kept tab runs the unique logic again for that tab,
+		// which must not find the new tab and swap them back
+		for (const tab of toClose) {
+			await this.closeTab(tab);
+		}
+
+		try {
+			const update: chrome.tabs.UpdateProperties = { active: true };
+			if (currentTab.url && keeper.url !== currentTab.url) update.url = currentTab.url;
+
+			await chrome.tabs.update(keeper.id!, update);
+			await chrome.windows.update(keeper.windowId, { focused: true });
+		} catch (error) {
+			// The kept tab was closed in the meantime
+			console.log(`[TabRulesService] Could not focus tab ${keeper.id}:`, error);
+		}
+	}
+
+	/**
+	 * Closes a tab, removing its beforeunload handler first so protected tabs close silently
+	 */
+	private async closeTab(tab: chrome.tabs.Tab): Promise<void> {
+		if (!tab.id) return;
+
+		try {
+			await chrome.scripting.executeScript({
+				target: { tabId: tab.id },
+				func: () => {
+					window.onbeforeunload = null;
+				},
+			});
+		} catch (error) {
+			// Ignore errors if we can't execute script (e.g., chrome:// pages)
+			console.log(`[TabRulesService] Could not remove beforeunload from tab ${tab.id}:`, error);
+		}
+
+		await this.removeTab(tab.id);
 	}
 
 	private async removeTab(tabId: number): Promise<void> {
