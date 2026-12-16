@@ -43,6 +43,8 @@ export type Group = {
 	title: string;
 	color: string;
 	collapsed: boolean;
+	// Tab Hive never auto-closes the tabs of this group
+	exclude_from_auto_close?: boolean;
 };
 
 export type LightweightModePattern = {

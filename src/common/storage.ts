@@ -59,6 +59,7 @@ export function _getDefaultGroup(title?: string): Group {
 		title: title ?? '',
 		color: 'grey',
 		collapsed: false,
+		exclude_from_auto_close: false,
 		id: _generateRandomId(),
 	};
 }

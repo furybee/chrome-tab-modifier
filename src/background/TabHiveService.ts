@@ -1,4 +1,5 @@
 import { _getStorageAsync } from '../common/storage';
+import type { Group } from '../common/types';
 
 /**
  * Interface for tab activity tracking
@@ -128,6 +129,7 @@ export class TabHiveService {
 
 			let candidatesCount = 0;
 			let closedCount = 0;
+			const groupCache = new Map<number, boolean>();
 
 			for (const tab of allTabs) {
 				if (!tab.id || !tab.url) continue;
@@ -147,6 +149,12 @@ export class TabHiveService {
 				// Check if tab is in reject list
 				if (this.isTabInRejectList(tab.url, settings.settings.tab_hive_reject_list)) {
 					console.log(`[Tabee] 🚫 Skipping tab in reject list: ${tab.title} (${tab.url})`);
+					continue;
+				}
+
+				// Skip tabs of a group excluded from auto-close
+				if (await this.isTabInExcludedGroup(tab, settings.groups, groupCache)) {
+					console.log(`[Tabee] 📁 Skipping tab in an excluded group: ${tab.title}`);
 					continue;
 				}
 
@@ -333,6 +341,38 @@ export class TabHiveService {
 	 * - Full URLs (e.g., "https://example.com/page")
 	 * - Domains (e.g., "example.com")
 	 */
+	/**
+	 * Whether the tab belongs to a Tabee group that is excluded from auto-close.
+	 * Chrome groups carry the title of their Tabee group (plus an invisible character),
+	 * so they are matched by title. Results are cached per Chrome group for one check.
+	 */
+	private async isTabInExcludedGroup(
+		tab: chrome.tabs.Tab,
+		groups: Group[] | undefined,
+		cache: Map<number, boolean>
+	): Promise<boolean> {
+		const groupId = tab.groupId;
+		if (groupId === undefined || groupId === -1) return false;
+
+		const excluded = (groups ?? []).filter((group) => group.exclude_from_auto_close);
+		if (excluded.length === 0) return false;
+
+		const cached = cache.get(groupId);
+		if (cached !== undefined) return cached;
+
+		let isExcluded = false;
+		try {
+			const chromeGroup = await chrome.tabGroups.get(groupId);
+			const strip = (title?: string) => (title ?? '').replace(/\u200B$/, '');
+			isExcluded = excluded.some((group) => strip(group.title) === strip(chromeGroup.title));
+		} catch {
+			// The group no longer exists: nothing to exclude
+		}
+
+		cache.set(groupId, isExcluded);
+		return isExcluded;
+	}
+
 	private isTabInRejectList(tabUrl: string, rejectList: string[]): boolean {
 		if (!rejectList || rejectList.length === 0) {
 			return false;

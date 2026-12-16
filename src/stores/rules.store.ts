@@ -112,6 +112,14 @@ export const useRulesStore = defineStore('rules', {
 
 			await this.save();
 		},
+		// Settings added after 1.1.6: give groups saved by older versions their default value
+		handleMissingGroupSettings(groups: Group[]): Group[] {
+			return groups.map((group) => {
+				group.exclude_from_auto_close ??= false;
+
+				return group;
+			});
+		},
 		addMissingInvisibleChar(groups: Group[]): Group[] {
 			groups = groups.map((group) => {
 				if (!group.title.endsWith(INVISIBLE_CHAR)) {
@@ -187,6 +195,7 @@ export const useRulesStore = defineStore('rules', {
 					tabModifier.rules = this.handleMissingRuleSettings(tabModifier.rules);
 					tabModifier.rules = this.fixDuplicateRuleIds(tabModifier.rules);
 					tabModifier.rules = this.fixRuleIsEnabled(tabModifier.rules);
+					tabModifier.groups = this.handleMissingGroupSettings(tabModifier.groups);
 					tabModifier.groups = this.addMissingInvisibleChar(tabModifier.groups);
 					tabModifier.settings = this.fixMissingLightweightModeSettings(tabModifier.settings);
 
@@ -224,6 +233,7 @@ export const useRulesStore = defineStore('rules', {
 				config.rules = this.handleMissingRuleSettings(config.rules);
 				config.rules = this.fixDuplicateRuleIds(config.rules);
 				config.rules = this.fixRuleIsEnabled(config.rules);
+				config.groups = this.handleMissingGroupSettings(config.groups);
 				config.groups = this.addMissingInvisibleChar(config.groups);
 
 				const defaultConfig = _getDefaultTabModifierSettings();

@@ -45,6 +45,22 @@
 					/>
 				</label>
 			</div>
+
+			<div class="form-control mt-2">
+				<label class="cursor-pointer label">
+					<span class="label-text text-sm">Never auto-close its tabs (Tab Hive)</span>
+					<input
+						v-model="currentGroup.exclude_from_auto_close"
+						class="toggle toggle-sm toggle-primary"
+						type="checkbox"
+					/>
+				</label>
+				<div v-if="showHelp" class="label">
+					<span class="text-xs label-text-alt opacity-80">
+						Tab Hive skips the tabs of this group when closing inactive tabs.</span
+					>
+				</div>
+			</div>
 		</div>
 
 		<div class="modal-action items-center">
@@ -79,6 +95,7 @@ const defaultGroup: Partial<Group> = {
 	title: '',
 	color: 'grey',
 	collapsed: false,
+	exclude_from_auto_close: false,
 };
 
 const showHelp = ref(false);
